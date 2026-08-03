@@ -1,0 +1,32 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Composer / PHP dependencies
+/vendor/
+/composer.phar
+
+# CodeIgniter writable/runtime artifacts
+/writable/cache/
+/writable/debugbar/
+/writable/logs/
+/writable/uploads/
+/writable/session/
+!/writable/.gitkeep
+
+# Local test / tooling artifacts
+.phpunit.result.cache
+*.log
+*.sqlite
+*.sqlite3
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Temporary files
+*.tmp
+*.bak
