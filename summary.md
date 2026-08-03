@@ -1,168 +1,168 @@
-# MIDI Analysis Web App — Microservices Summary and Build Walkthrough
+# Aplikasi Analisis MIDI — Ringkasan Mikroservis dan Panduan Pembuatan Halaman Web
 
-## 1. Project summary
+## 1. Ringkasan proyek
 
-This project is a small web application for uploading a MIDI file, analyzing its note distribution, and presenting a human-readable tonality result page.
+Proyek ini adalah aplikasi web kecil untuk mengunggah file MIDI, menganalisis distribusi notenya, dan menampilkan halaman hasil tonality yang mudah dibaca.
 
-The application was built around:
+Aplikasi ini dibangun dengan:
 
-- CodeIgniter 4 as the web framework
-- Python as the analysis engine
-- PostgreSQL as the persistence layer
-- a simple file-upload and result-render workflow
+- CodeIgniter 4 sebagai framework web
+- Python sebagai mesin analisis
+- PostgreSQL sebagai lapisan penyimpanan data
+- alur sederhana untuk unggah file dan render hasil
 
-The end result is a page that lets a user:
+Hasil akhirnya adalah halaman yang memungkinkan pengguna:
 
-1. upload a MIDI file,
-2. trigger analysis,
-3. receive a readable result view showing:
+1. mengunggah file MIDI,
+2. menjalankan analisis,
+3. menerima tampilan hasil yang mudah dibaca, mencakup:
    - format
-   - dominant key
-   - enharmonic options
-   - pitch histogram
-   - tonality summary such as:
+   - kunci dominan
+   - opsi enharmonik
+   - histogram nada
+   - ringkasan tonality seperti:
      "Tonality: A minor (confidence: 41.12%)"
 
-## 2. Microservices-style decomposition
+## 2. Dekompisi gaya mikroservis
 
-Although this is not a full distributed microservices system, the application's responsibilities can be organized into the following service-style components:
+Meskipun ini bukan sistem mikroservis yang benar-benar terdistribusi, tanggung jawab aplikasi dapat diorganisasikan ke dalam komponen berikut dengan gaya layanan.
 
-### 2.1 MIDI Ingest Service
-Purpose:
-- accept uploaded MIDI files
-- validate that the file is present and valid
-- store the temporary file in the writable upload area
-- hand the file off for analysis
+### 2.1 Layanan Ingest MIDI
+Tujuan:
+- menerima file MIDI yang diunggah
+- memvalidasi bahwa file ada dan valid
+- menyimpan file sementara di folder unggahan yang dapat ditulis
+- menyerahkan file untuk dianalisis
 
-Implementation role in this app:
-- handled by the CodeIgniter controller responsible for the upload request
-- the upload endpoint is wired through the Route and controller flow
+Peran implementasi di aplikasi ini:
+- ditangani oleh controller CodeIgniter yang bertanggung jawab atas request unggah
+- endpoint unggah dihubungkan melalui alur route dan controller
 
-### 2.2 MIDI Analysis Service
-Purpose:
-- inspect the MIDI file
-- extract note information
-- compute pitch histogram
-- infer the dominant key and basic tonal tendency
+### 2.2 Layanan Analisis MIDI
+Tujuan:
+- memeriksa file MIDI
+- mengekstrak informasi nada
+- menghitung histogram pitch
+- menebak kunci dominan dan kecenderungan tonal dasar
 
-Implementation role in this app:
-- implemented using Python with `mido`
-- run as a separate command from the web app via `exec()`
-- returns structured JSON payload to the controller
+Peran implementasi di aplikasi ini:
+- diimplementasikan menggunakan Python dengan `mido`
+- dijalankan sebagai perintah terpisah dari aplikasi web melalui `exec()`
+- mengembalikan payload JSON terstruktur ke controller
 
-### 2.3 Result Persistence Service
-Purpose:
-- store analysis history, file metadata, and analysis output
+### 2.3 Layanan Persistensi Hasil
+Tujuan:
+- menyimpan riwayat analisis, metadata file, dan output analisis
 
-Implementation role in this app:
-- handled by the `MidiLogModel` and PostgreSQL table
-- saves filename, dominant key, format type, and raw JSON output
+Peran implementasi di aplikasi ini:
+- ditangani oleh `MidiLogModel` dan tabel PostgreSQL
+- menyimpan nama file, kunci dominan, tipe format, dan output JSON mentah
 
-### 2.4 Queue / Worker Service
-Purpose:
-- decouple large or slow-running work from the immediate request thread
+### 2.4 Layanan Antrian / Worker
+Tujuan:
+- memisahkan pekerjaan besar atau lambat dari thread request utama
 
-Implementation role in this app:
-- currently lightweight and synchronous
-- the analysis is invoked immediately from the controller, but this is the right place to move to a worker queue later if the analysis becomes heavier or more frequent
+Peran implementasi di aplikasi ini:
+- saat ini masih ringan dan bersifat sinkron
+- analisis dipanggil langsung dari controller, tetapi ini adalah tempat yang tepat untuk pindah ke antrian worker nanti jika analisis menjadi lebih berat atau sering dipakai
 
-### 2.5 Visualization Service
-Purpose:
-- convert analysis data into UI-friendly result charts and summary text
+### 2.5 Layanan Visualisasi
+Tujuan:
+- mengubah data analisis menjadi grafik dan teks ringkas yang ramah UI
 
-Implementation role in this app:
-- the result view renders a histogram and a tonality summary
-- the view translates the JSON payload into clean HTML for the browser
+Peran implementasi di aplikasi ini:
+- view hasil menampilkan histogram dan ringkasan tonality
+- view menerjemahkan payload JSON menjadi HTML yang rapi untuk browser
 
-## 3. What the final webpage does
+## 3. Yang dilakukan halaman hasil akhir
 
-The final user-facing page displays:
+Halaman hasil yang ditampilkan kepada pengguna mencakup:
 
-- a high-level tonality statement in a readable sentence
-- a dominant key and enharmonic options
-- a pitch-class histogram showing distribution across A, A#, B, C, C#, D, D#, E, F, F#, G, G#
-- a collapsible raw analysis payload for debug and inspection
+- kalimat tonality dalam bahasa yang mudah dibaca
+- kunci dominan dan opsi enharmonik
+- histogram kelas nada yang menunjukkan distribusi di seluruh A, A#, B, C, C#, D, D#, E, F, F#, G, G#
+- payload analisis mentah yang dapat dilipat untuk debug dan inspeksi
 
-This was done to make the result understandable to a non-expert viewer instead of forcing them to read raw JSON.
+Hal ini dilakukan agar hasil dapat dipahami oleh pengguna umum, bukan hanya dengan membaca raw JSON.
 
-## 4. Step-by-step build process
+## 4. Proses pembangunan langkah demi langkah
 
-### Step 1: restore the CodeIgniter framework bootstrap
+### Langkah 1: mengembalikan bootstrap framework CodeIgniter
 
-The app initially failed to boot properly because the framework expected standard CodeIgniter application config files and path definitions.
+Aplikasi awalnya gagal boot karena framework mengharapkan file konfigurasi aplikasi CodeIgniter standar dan definisi path yang benar.
 
-What was repaired:
+Yang diperbaiki:
 - `app/Config/Paths.php`
-- standard config under `app/Config`
-- writable runtime folder structure
-- environment bootstrap path setup
+- konfigurasi standar di `app/Config`
+- struktur folder runtime yang bisa ditulis
+- pengaturan bootstrap environment
 
-This restored the ability to run:
+Hal ini mengembalikan kemampuan untuk menjalankan:
 
 ```bash
 php spark serve
 ```
 
-### Step 2: fix the environment / server startup issue
+### Langkah 2: memperbaiki masalah startup environment / server
 
-The app needed a working `.env` configuration and correct app path resolution.
+Aplikasi membutuhkan konfigurasi `.env` yang valid dan resolusi path aplikasi yang benar.
 
-Important fixes:
-- set the app environment to development
-- ensure the system directory pointed to the vendor framework path
-- ensure the default app path values were valid
+Perbaikan penting:
+- mengatur environment aplikasi ke `development`
+- memastikan direktori sistem mengarah ke path vendor framework yang benar
+- memastikan nilai path default aplikasi sudah valid
 
-Once this was fixed, the site served successfully on:
+Setelah itu, situs dapat berjalan dengan sukses di:
 
 - `http://localhost:8080`
 
-### Step 3: restore normal page rendering
+### Langkah 3: mengembalikan rendering halaman normal
 
-A missing or broken controller/view scaffold caused the app to show framework error-rendering behavior instead of the custom page.
+Controller/view scaffold yang hilang atau rusak membuat aplikasi menampilkan perilaku error renderer framework, bukan halaman kustom.
 
-Files restored or corrected:
+File yang dipulihkan atau diperbaiki:
 - `app/Controllers/Home.php`
 - `app/Controllers/BaseController.php`
 - `app/Views/welcome_message.php`
 - related error views
 
-This restored the app's ability to render normal HTML pages instead of throwing a generic error view error.
+Hal ini mengembalikan kemampuan aplikasi untuk merender halaman HTML normal, bukan menampilkan pesan error generik.
 
-### Step 4: add the upload route and controller action
+### Langkah 4: menambahkan route unggah dan action controller
 
-The upload flow needed a submit endpoint that the form could post to.
+Alur unggah membutuhkan endpoint submit yang dapat dipanggil form.
 
-The route added was effectively:
+Route yang ditambahkan secara efektif adalah:
 
 - `POST midi/process`
 
-This route was connected to the `MidiController::process()` method.
+Route ini terhubung ke method `MidiController::process()`.
 
-### Step 5: handle file upload safely
+### Langkah 5: menangani unggahan file dengan aman
 
-The controller now:
+Controller sekarang:
 
-- reads the uploaded file from the request
-- validates it before using it
-- saves it into the writable uploads folder
-- invokes the Python analysis script
-- captures the script output
-- decodes the JSON from the script
+- membaca file yang diunggah dari request
+- memvalidasi file sebelum digunakan
+- menyimpannya ke folder upload yang dapat ditulis
+- menjalankan script analisis Python
+- menangkap output script
+- mendekode JSON dari script
 
-### Step 6: build the Python MIDI analyzer
+### Langkah 6: membangun analyzer MIDI Python
 
-The Python script in `scripts/analyze_midi.py` performs the real analysis.
+Script Python di `scripts/analyze_midi.py` melakukan analisis sebenarnya.
 
-It:
+Script ini:
 
-1. opens the uploaded MIDI file using `mido`
-2. parses note-on and note-off events
-3. converts note numbers into pitch classes (0-11)
-4. builds a histogram of the note distribution
-5. selects the most common pitch class as the dominant key indicator
-6. computes enharmonic alternatives
-7. infers a simple tonality hint based on the histogram
-8. outputs JSON with fields such as:
+1. membuka file MIDI yang diunggah menggunakan `mido`
+2. mem-parsing event `note_on` dan `note_off`
+3. mengubah nomor nada menjadi pitch class (0-11)
+4. membangun histogram distribusi nada
+5. memilih pitch class yang paling sering sebagai indikator kunci dominan
+6. menghitung opsi enharmonik
+7. menebak hint tonality sederhana berdasarkan histogram
+8. mengeluarkan JSON dengan field seperti:
    - `status`
    - `format`
    - `dominant_key`
@@ -175,145 +175,176 @@ It:
    - `confidence`
    - `triad_summary`
 
-### Step 7: connect the controller to the result page
+### Langkah 7: menghubungkan controller ke halaman hasil
 
-Once the Python JSON was produced, the controller:
+Setelah JSON Python dibuat, controller:
 
-- passed the decoded analysis payload into the view
-- saved a log record into the database
-- removed the temporary upload file
-- returned the result page for the browser
+- meneruskan payload analisis yang sudah didekode ke view
+- menyimpan log ke database
+- menghapus file sementara upload
+- mengembalikan halaman hasil ke browser
 
-### Step 8: replace the empty result view with a readable HTML page
+### Langkah 8: mengganti view hasil yang kosong dengan halaman HTML yang rapi
 
-The original result page was empty or too raw. It was replaced with a real visual page in:
+Halaman hasil awalnya kosong atau terlalu mentah. Halaman itu kemudian diganti dengan halaman visual yang nyata di:
 
 - `app/Views/midi_result_view.php`
 
-This page shows:
-- the summary sentence
-- the histogram bar layout
-- the main fields in a human-friendly way
-- the raw JSON in a collapsible block
+Halaman ini menampilkan:
+- kalimat ringkasan
+- layout histogram
+- field utama dalam format yang ramah pengguna
+- JSON mentah dalam blok yang bisa dilipat
 
-### Step 9: fix database compatibility and persistence
+### Langkah 9: memperbaiki kompatibilitas database dan persistensi
 
-The upload flow also surfaced a PostgreSQL schema mismatch.
+Alur unggah juga menimbulkan masalah mismatch schema pada PostgreSQL.
 
-A `MidiLogModel` expected timestamp columns such as `updated_at`, but the database table did not yet contain them.
+`MidiLogModel` mengharapkan kolom timestamp seperti `updated_at`, namun tabel database belum memilikinya.
 
-A migration was added:
+Migrasi ditambahkan:
 
 - `app/Database/Migrations/20260803000000_AddUpdatedAtToMidiAnalysisLogs.php`
 
-This aligned the model with the database schema and let the log-save step complete cleanly.
+Hal ini menyelaraskan model dengan skema database dan memungkinkan langkah penyimpanan log selesai dengan benar.
 
-## 5. How CodeIgniter worked in this project
+## 5. Cara kerja CodeIgniter dalam proyek ini
 
-CodeIgniter 4 is a PHP MVC web framework.
+CodeIgniter 4 adalah framework web PHP berbasis MVC.
 
-In this app, the runtime flow looked like this:
+Dalam aplikasi ini, alur runtime terlihat seperti berikut:
 
-### Request path
+### Jalur request
 
-1. The browser visits the upload page or submits the form.
-2. CodeIgniter receives the request through the framework bootstrap.
-3. The app route identifies which controller method should handle the request.
+1. Browser membuka halaman unggah atau mengirim form.
+2. CodeIgniter menerima request melalui bootstrap framework.
+3. Route aplikasi menentukan controller method yang akan menangani request.
 
 ### Route handling
 
-The route config in `app/Config/Routes.php` maps the incoming URL to the controller action.
+Konfigurasi route di `app/Config/Routes.php` memetakan URL masuk ke action controller.
 
-For the upload and analysis workflow, the important route is the POST endpoint that points at `MidiController::process()`.
+Untuk alur unggah dan analisis, route penting adalah endpoint POST yang mengarah ke `MidiController::process()`.
 
 ### Controller handling
 
-`app/Controllers/MidiController.php` contains the main request handler.
+`app/Controllers/MidiController.php` berisi handler request utama.
 
-It is responsible for:
-- retrieving the uploaded file
-- validating the file
-- moving it into the writable uploads directory
-- invoking the Python script
-- decoding and forwarding the output to the view
+Controller ini bertanggung jawab untuk:
+- mengambil file yang diunggah
+- memvalidasi file
+- memindahkannya ke folder upload yang dapat ditulis
+- menjalankan script Python
+- mendekode dan meneruskan output ke view
 
-### Model layer
+### Layer model
 
-The model layer is used to save analysis results into PostgreSQL.
+Layer model digunakan untuk menyimpan hasil analisis ke PostgreSQL.
 
-The `MidiLogModel` handles:
-- row insertion
-- timestamp behavior
-- interaction with the database configuration
+`MidiLogModel` menangani:
+- penyisipan baris data
+- perilaku timestamp
+- interaksi dengan konfigurasi database
 
-### View layer
+### Layer view
 
-The final HTML is rendered from `app/Views/midi_result_view.php`.
+HTML akhir dirender dari `app/Views/midi_result_view.php`.
 
-This is where the readable result page is assembled:
-- static HTML structure
-- CSS for layout and histogram bars
-- PHP output from the controller payload
+Di sinilah halaman hasil yang mudah dibaca disusun:
+- struktur HTML statis
+- CSS untuk tata letak dan batang histogram
+- output PHP dari payload controller
 
-### Configuration
+### Konfigurasi
 
-The app depends heavily on CodeIgniter configuration files in `app/Config`.
+Aplikasi sangat bergantung pada file konfigurasi CodeIgniter di `app/Config`.
 
-These files control:
-- path resolution
-- routes
-- environment behavior
-- database settings
-- app boot behavior
+File-file ini mengatur:
+- resolusi path
+- route
+- perilaku environment
+- pengaturan database
+- boot behavior aplikasi
 
-In this project, many of these files had to be restored so the framework could boot correctly.
+Pada proyek ini, banyak file harus dipulihkan agar framework bisa boot dengan benar.
 
-## 6. What the analysis logic actually inferred
+## 6. Peran CodeIgniter dalam membuat layanan bekerja bersama
 
-The Python analyzer is intentionally heuristic rather than a full professional music-theory engine.
+CodeIgniter bukan mesin analisis MIDI itu sendiri, tetapi ia adalah lapisan orkestrasi yang membuat alur berbasis layanan dapat digunakan.
 
-It computes:
-- note histogram across pitch classes
-- dominant pitch class
-- enharmonic options
-- top 3 pitch classes
-- a simple tonal guess such as major or minor
-- a confidence score based on how strongly the triad-like pitch classes match major/minor structure
+Perannya dalam proyek ini adalah untuk:
 
-This means the system is useful for readable tonality summary, but it is not a full harmonic analysis engine yet.
+1. menerima request browser dari halaman unggah
+2. merutekan request ke action controller yang benar
+3. memvalidasi dan menyimpan file upload ke folder upload yang dapat ditulis
+4. menjalankan layanan analisis Python sebagai perintah terpisah
+5. menerima response JSON dan mengubahnya menjadi payload yang siap ditampilkan halaman
+6. menyimpan metadata dan output analisis ke PostgreSQL melalui layer model
+7. merender view HTML hasil akhir untuk pengguna
 
-## 7. Result of the work
+Dalam praktiknya, CodeIgniter berperan sebagai “cangkang web” yang menghubungkan komponen ingest, processing, persistence, dan visualisasi.
 
-The app now:
+Ini adalah poin arsitektural penting dalam laporan:
 
-- boots and serves locally through `php spark serve`
-- allows MIDI upload
-- analyzes the uploaded file using Python
-- persists the result in PostgreSQL
-- renders a much more readable result page for end users
+- script Python adalah layanan analisis
+- PostgreSQL adalah layanan persistensi
+- view HTML hasil adalah lapisan visualisasi
+- CodeIgniter adalah controller request/response yang mengikat semuanya menjadi satu aplikasi yang bisa berjalan
 
-## 8. Notes for future improvement
+## 7. Ringkasan siap laporan
 
-The current design is a strong foundation for future growth.
+Jika laporan ini dipakai sebagai dokumen teknis, inti yang perlu diambil adalah:
 
-Possible next evolution:
+- aplikasi ini bukan deployment mikroservis yang sepenuhnya terdistribusi
+- aplikasi ini adalah satu aplikasi web yang sengaja diuraikan menjadi tanggung jawab yang menyerupai layanan
+- CodeIgniter menyediakan “lem” framework web yang memungkinkan semua tanggung jawab tersebut bekerja bersama dengan rapi
 
-1. move the Python analysis into a dedicated worker service
-2. add a queue such as Redis / job queue / background worker
-3. split responsibilities into independent services:
+## 8. Logika analisis sebenarnya
+
+Analyzer Python ini memang bersifat heuristik, bukan mesin teori musik profesional yang lengkap.
+
+Ia menghitung:
+- histogram nota berdasarkan pitch class
+- pitch class dominan
+- opsi enharmonik
+- 3 pitch class teratas
+- tebakan tonal sederhana seperti mayor atau minor
+- skor confidence berdasarkan seberapa kuat pitch class yang mirip triad cocok dengan struktur mayor/minor
+
+Artinya, sistem ini berguna untuk ringkasan tonality yang mudah dibaca, tetapi belum sepenuhnya menjadi mesin analisis harmonik yang lengkap.
+
+## 9. Hasil pekerjaan
+
+Aplikasi sekarang:
+
+- boot dan melayani secara lokal melalui `php spark serve`
+- memungkinkan unggah MIDI
+- menganalisis file yang diunggah menggunakan Python
+- menyimpan hasil ke PostgreSQL
+- merender halaman hasil yang jauh lebih mudah dibaca bagi pengguna akhir
+
+## 10. Catatan untuk pengembangan ke depan
+
+Desain saat ini adalah fondasi yang kuat untuk pengembangan selanjutnya.
+
+Evolusi yang mungkin dilakukan berikutnya:
+
+1. memindahkan analisis Python ke layanan worker yang terpisah
+2. menambahkan antrian seperti Redis / job queue / background worker
+3. memecah tanggung jawab menjadi layanan independen:
    - ingest
    - analysis
    - persistence
    - visualization
-4. upgrade the tonality engine to use stronger music-theory rules and weighted note duration analysis
+4. meningkatkan mesin tonality dengan aturan teori musik yang lebih kuat dan analisis durasi nada yang berbobot
 
-## 9. Short architectural interpretation
+## 11. Interpretasi arsitektur singkat
 
-If we describe the app in microservice terms, the architecture is:
+Jika kita mendeskripsikan aplikasi ini dalam istilah mikroservis, arsitekturnya adalah:
 
-- Web frontend: CodeIgniter pages and result display
-- Processing worker: Python MIDI analysis script
-- Data store: PostgreSQL analysis log table
-- Presentation layer: HTML view with histogram visualization
+- Frontend web: halaman CodeIgniter dan tampilan hasil
+- Worker pemrosesan: script analisis MIDI Python
+- Penyimpanan data: tabel log analisis PostgreSQL
+- Lapisan presentasi: view HTML dengan visualisasi histogram
 
-The current implementation is a “service-oriented” architecture in spirit, but still runs as one local application process rather than as fully isolated networked microservices.
+Implementasi saat ini adalah “arsitektur berorientasi layanan” secara semangat, tetapi masih berjalan sebagai satu proses aplikasi lokal, bukan sebagai mikroservis yang benar-benar dipisah jaringan.
